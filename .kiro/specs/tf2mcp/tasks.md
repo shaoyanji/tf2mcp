@@ -1,11 +1,12 @@
-# Tasks (order chosen by implementer; the brief's tail was truncated)
-- [ ] M0 scaffold: go.mod, docs, steering, import-boundary test
-- [ ] M1 schema: param types, argument validation (adversarial tests first)  <- R1
-- [ ] M2 sidecar + config strict decode
-- [ ] M3 closure: include graph, digest, snapshot refusal rules  <- R2
-- [ ] M4 analysis: reachability, shell/template analysis  <- R3
-- [ ] M5 policy + lint scoring
-- [ ] M6 taskengine + worker (no-exec inspection, fd3 protocol, process groups)  <- R4
-- [ ] M7 generation registry + plans  <- R5
-- [ ] M8 surfaces (tool/admin/approval), audit, CLI
-- [ ] M9 e2e adversarial suites against built binary
+# Tasks (milestones adapted from the pasted M1-M6; each starts when the previous meets its criteria)
+- [x] M0 scaffold, steering, specs, threat model, decisions
+- [x] schema package (param types, arg validation, fuzz)  [risk 1]
+- [ ] M1 Core, no network: sidecar + config strict decode, closure/digest, analysis (reachability, shell/template),
+      policy, generation registry (acquire/revoke), plans, audit log (one entry per state change, fail closed)
+- [ ] M2 Worker + stdio: taskengine, `__worker` (empty env, fd3, process groups), `serve --stdio` read-only tools;
+      stdout only protocol; no port; output escaping/caps/redaction
+- [ ] M3 Lint: TF001-TF204 each with passing and failing fixture; byte-identical JSON on rerun; CI blocks merge
+- [ ] M4 HTTP + credentials: tool/admin/approval listeners, Host/Origin/body-cap/header-only token tests, revoke on next request
+- [ ] M5 Mutating and destructive tools with plans and CLI approval (args-hash bound, single use, shows exact args)
+- [ ] M6 Release: gate (no skipped adversarial tests), README quickstart, upgrade/rollback test on populated state
+Cut order if scope shrinks: M5 first (ship read-only), never weaken approval.
