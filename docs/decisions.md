@@ -35,3 +35,14 @@ Open (needs the operator's answer, nothing built on them yet):
 - Q2: A query-string token: "revoke" means rotate the single tool credential. Confirm that outage is acceptable.
 - Q3: Section 11 test list for risks 3-5 in the tf2mcp brief was cut off; reachability, dry-run and generation tests
   are derived from sections 3-8 and the requirements file instead.
+
+## D4: Sections 10-11 received (supersede the M1-M6 adaptation in D3)
+- Milestones and the five risk suites now follow the brief's numbering and the "From" milestone for each test.
+  Execution is plan-only until M5; M1-M4 must not start a task process (checked by a child-process counter in tests).
+- Suites assert observed state (markers, argv, process counts, tools/list, digests, audit); each exploit fixture has a control
+  that runs it with plain `task` and fails the test if no damage occurs; scripted always-hostile client; clean state per test.
+- Conflict, unresolved: tests/milestones reference `read`/`write` client tokens (2h, M4, M5), `token issue`, and the section 9 lint
+  rules/score (example scoring 69), which D3 had replaced with tool/admin/approver credentials and TF001-TF204. These only bite at
+  M3 (lint) and M4 (credentials). M1 and M2 do not depend on them. Needs a decision before M3.
+- Test 3c requires alias and include-namespace resolution before filtering, and 3g requires the opaque-script operator acceptance.
+  Both are in M1 scope; earlier text said opaque tasks are only labeled, so "not generated without explicit operator acceptance" is adopted (stricter).
