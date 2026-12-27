@@ -1,0 +1,11 @@
+# Tasks (order chosen by implementer; the brief's tail was truncated)
+- [ ] M0 scaffold: go.mod, docs, steering, import-boundary test
+- [ ] M1 schema: param types, argument validation (adversarial tests first)  <- R1
+- [ ] M2 sidecar + config strict decode
+- [ ] M3 closure: include graph, digest, snapshot refusal rules  <- R2
+- [ ] M4 analysis: reachability, shell/template analysis  <- R3
+- [ ] M5 policy + lint scoring
+- [ ] M6 taskengine + worker (no-exec inspection, fd3 protocol, process groups)  <- R4
+- [ ] M7 generation registry + plans  <- R5
+- [ ] M8 surfaces (tool/admin/approval), audit, CLI
+- [ ] M9 e2e adversarial suites against built binary
