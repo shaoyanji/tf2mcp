@@ -9,6 +9,7 @@ package tf2mcp
 import (
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strconv"
 	"strings"
@@ -476,4 +477,18 @@ func (al *Allowlist) validate() error {
 		}
 	}
 	return nil
+}
+
+// ResolvePaths makes server.dir and audit_log absolute, taking relative paths
+// as relative to base (normally the directory of tf2mcp.toml). server.taskfile
+// stays relative to server.dir.
+func (al *Allowlist) ResolvePaths(base string) {
+	abs := func(p string) string {
+		if p == "" || filepath.IsAbs(p) {
+			return p
+		}
+		return filepath.Join(base, p)
+	}
+	al.Server.Dir = abs(al.Server.Dir)
+	al.Server.AuditLog = abs(al.Server.AuditLog)
 }

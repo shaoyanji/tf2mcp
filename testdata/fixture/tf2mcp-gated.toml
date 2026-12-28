@@ -1,0 +1,24 @@
+# Allowlists tasks that source an agent gate, so `tf2mcp check` must refuse them.
+[server]
+taskfile = "Taskfile.yml"
+dir = "."
+
+[[task]]
+name = "demo:status"
+mode = "read"
+
+[[task]]
+name = "demo:wake"
+mode = "mutate"
+
+[[task]]
+name = "demo:gated"
+mode = "mutate"
+
+[[task]]
+name = "demo:gatedcase"
+mode = "mutate"
+
+[[task]]
+name = "demo:wrapped"
+mode = "mutate"
