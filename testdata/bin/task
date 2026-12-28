@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Stub `task` for runner tests: behaviour is picked from the last argument.
+for last; do :; done
+case "$last" in
+  demo:slow) sleep 30 ;;
+  demo:big) seq 1 20000 ;;
+  demo:env) env ;;
+  *) echo "stub ran $*" ;;
+esac
