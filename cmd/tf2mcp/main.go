@@ -1,8 +1,8 @@
 // Command tf2mcp serves allowlisted go-task tasks as MCP tools.
 //
 //	tf2mcp serve   [--config tf2mcp.toml] [--stdio | --http ADDR] [--read-only]
-//	tf2mcp catalog [--config tf2mcp.toml] [--out TOOLS.md] [--check]
-//	tf2mcp check   [--config tf2mcp.toml]
+//	tf2mcp catalog [--config tf2mcp.toml] [--dir D] [--out TOOLS.md] [--check]
+//	tf2mcp check   [--config tf2mcp.toml] [--dir D]
 //	tf2mcp --version
 package main
 
@@ -26,9 +26,9 @@ import (
 var version = "0.1.0"
 
 const usage = `usage:
-  tf2mcp serve   [--config tf2mcp.toml] [--stdio | --http ADDR] [--read-only]
-  tf2mcp catalog [--config tf2mcp.toml] [--out TOOLS.md] [--check]
-  tf2mcp check   [--config tf2mcp.toml]
+  tf2mcp serve   [--config tf2mcp.toml] [--dir D] [--stdio | --http ADDR] [--read-only]
+  tf2mcp catalog [--config tf2mcp.toml] [--dir D] [--out TOOLS.md] [--check]
+  tf2mcp check   [--config tf2mcp.toml] [--dir D]
   tf2mcp --version
 `
 
@@ -69,9 +69,15 @@ func newFlags(name string, stderr io.Writer) (*flag.FlagSet, *string) {
 	return fs, fs.String("config", "tf2mcp.toml", "path to the allowlist")
 }
 
+// dirFlag adds --dir, which overrides server.dir (for example to point one
+// allowlist at several checkouts).
+func dirFlag(fs *flag.FlagSet) *string {
+	return fs.String("dir", "", "override server.dir (the directory the Taskfile lives in)")
+}
+
 // load reads the allowlist, resolves its paths against the config's directory,
 // discovers tasks with the real `task` and builds the tools.
-func load(ctx context.Context, config string, readOnly bool) (*tf2mcp.Allowlist, *tf2mcp.Built, error) {
+func load(ctx context.Context, config, dir string, readOnly bool) (*tf2mcp.Allowlist, *tf2mcp.Built, error) {
 	al, err := tf2mcp.LoadAllowlist(config)
 	if err != nil {
 		return nil, nil, err
@@ -81,6 +87,12 @@ func load(ctx context.Context, config string, readOnly bool) (*tf2mcp.Allowlist,
 		return nil, nil, err
 	}
 	al.ResolvePaths(filepath.Dir(abs))
+	if dir != "" {
+		// An explicit --dir wins over the allowlist's dir.
+		if al.Server.Dir, err = filepath.Abs(dir); err != nil {
+			return nil, nil, err
+		}
+	}
 	opts := tf2mcp.Options{ReadOnly: readOnly}
 	d, err := tf2mcp.Discover(ctx, al.Server, opts)
 	if err != nil {
@@ -104,6 +116,7 @@ func envTrue(names ...string) bool {
 
 func cmdServe(ctx context.Context, args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	fs, config := newFlags("serve", stderr)
+	dir := dirFlag(fs)
 	stdio := fs.Bool("stdio", false, "serve JSON-RPC over stdin/stdout (default when --http is not given)")
 	httpAddr := fs.String("http", "", "serve Streamable HTTP (JSON mode) on ADDR, e.g. 127.0.0.1:8787 (a bare port binds 127.0.0.1)")
 	ro := fs.Bool("read-only", false, "hide mutate tools (also FLEET_READONLY=true or TF2MCP_READONLY=true)")
@@ -130,7 +143,7 @@ func cmdServe(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 		}
 	}
 	readOnly := *ro || envTrue("FLEET_READONLY", "TF2MCP_READONLY")
-	al, built, err := load(ctx, *config, readOnly)
+	al, built, err := load(ctx, *config, *dir, readOnly)
 	if err != nil {
 		fmt.Fprintln(stderr, "tf2mcp serve:", err)
 		return 1
@@ -165,12 +178,13 @@ func cmdServe(ctx context.Context, args []string, stdin io.Reader, stdout, stder
 
 func cmdCatalog(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs, config := newFlags("catalog", stderr)
+	dir := dirFlag(fs)
 	out := fs.String("out", "", "write the catalog to this file (default: stdout; with --check: TOOLS.md)")
 	check := fs.Bool("check", false, "exit 1 if --out differs from the generated catalog")
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	_, built, err := load(ctx, *config, false)
+	_, built, err := load(ctx, *config, *dir, false)
 	if err != nil {
 		fmt.Fprintln(stderr, "tf2mcp catalog:", err)
 		return 1
@@ -223,10 +237,11 @@ func firstDiffLine(a, b string) int {
 // patterns) is an error; scanner warnings are not.
 func cmdCheck(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	fs, config := newFlags("check", stderr)
+	dir := dirFlag(fs)
 	if err := fs.Parse(args); err != nil {
 		return 2
 	}
-	_, built, err := load(ctx, *config, false)
+	_, built, err := load(ctx, *config, *dir, false)
 	if err != nil {
 		fmt.Fprintln(stderr, "tf2mcp check:", err)
 		return 1

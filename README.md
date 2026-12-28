@@ -33,9 +33,9 @@ Commands (flags come from the standard `flag` package):
 
 | Command | Flags | What it does |
 |---|---|---|
-| `serve` | `--config tf2mcp.toml`, `--stdio`, `--http ADDR`, `--read-only` | Run the MCP server. `ADDR` may be a bare port (binds 127.0.0.1). `FLEET_READONLY=true` or `TF2MCP_READONLY=true` also set read-only. |
-| `catalog` | `--config`, `--out TOOLS.md`, `--check` | Print or write a deterministic markdown catalog. `--check` exits 1 if the file is stale. |
-| `check` | `--config` | Exit 1 if an allowlisted task cannot be exposed (unknown, gated, bad variables or patterns, name too long). Scanner warnings are printed and do not fail. |
+| `serve` | `--config tf2mcp.toml`, `--dir D`, `--stdio`, `--http ADDR`, `--read-only` | Run the MCP server. `ADDR` may be a bare port (binds 127.0.0.1). `FLEET_READONLY=true` or `TF2MCP_READONLY=true` also set read-only. |
+| `catalog` | `--config`, `--dir`, `--out TOOLS.md`, `--check` | Print or write a deterministic markdown catalog. `--check` exits 1 if the file is stale. |
+| `check` | `--config`, `--dir` | Exit 1 if an allowlisted task cannot be exposed (unknown, gated, bad variables or patterns, name too long). Scanner warnings are printed and do not fail. |
 | `--version` | | Print the version. |
 
 Relative `dir` and `audit_log` paths in the allowlist are relative to the directory holding `tf2mcp.toml`. `taskfile` is relative to `dir`.

@@ -237,6 +237,24 @@ func TestCheckProblems(t *testing.T) {
 	}
 }
 
+func TestCheckDirOverride(t *testing.T) {
+	stubOnPath(t)
+	cfg := filepath.Join(t.TempDir(), "tf2mcp.toml")
+	if err := os.WriteFile(cfg, []byte("[[task]]\nname = \"demo:status\"\nmode = \"read\"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if code, _, _ := runCLI(t, "", "check", "--config", cfg); code != 1 {
+		t.Errorf("no Taskfile next to the config: exit %d, want 1", code)
+	}
+	fixDir, err := filepath.Abs(filepath.Dir(fixtureCfg))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if code, stdout, stderr := runCLI(t, "", "check", "--config", cfg, "--dir", fixDir); code != 0 {
+		t.Errorf("--dir fixture: exit %d\n%s%s", code, stdout, stderr)
+	}
+}
+
 func TestCatalogCheck(t *testing.T) {
 	stubOnPath(t)
 	// The committed TOOLS.md must match the fixture.

@@ -1,0 +1,62 @@
+# Starter allowlist for the nixconfig repository: read-only tasks only.
+#
+# Use it from a checkout:
+#   tf2mcp check --config examples/nixconfig/tf2mcp.toml --dir /path/to/nixconfig
+#   tf2mcp serve --config examples/nixconfig/tf2mcp.toml --dir /path/to/nixconfig --stdio
+# or copy this file to the repository root, where dir = "." is correct.
+# Evidence for every entry is in README.md next to this file.
+
+[server]
+taskfile = "Taskfile.yml"
+dir = "."
+timeout = "60s"
+max_output = 65536
+# audit_log is left unset: the setting is a plain path and "~" is not expanded.
+# Set an absolute path, for example audit_log = "/home/you/.local/state/tf2mcp/audit.jsonl".
+
+[[task]]
+name = "status"
+mode = "read"
+
+[[task]]
+name = "menu:list"
+mode = "read"
+
+[[task]]
+name = "menu:json"
+mode = "read"
+
+[[task]]
+name = "apps:vendors"
+mode = "read"
+
+[[task]]
+name = "agents:xs:queue"
+mode = "read"
+
+[[task]]
+name = "agents:ledger:list"
+mode = "read"
+
+[[task]]
+name = "ops:docs:budget"
+mode = "read"
+
+[[task]]
+name = "ops:sentinel:status"
+mode = "read"
+
+# The only task with an input. N is a line count; accept 1 to 4 digits only.
+[[task]]
+name = "ops:ledger"
+mode = "read"
+var_pattern = ["N=^[0-9]{1,4}$"]
+
+# Example of a task `check` refuses. Its body calls scripts/task/lib/agent-gate.sh
+# (branch a2a-workers), which fails closed for callers without a terminal, so
+# `tf2mcp check` exits 1 with "mentions agent-gate; fleet-mcp-style callers have
+# no terminal, so the gate would refuse them anyway". Leave it commented out.
+#
+# [[task]]
+# name = "infra:wol:eisen"
+# mode = "mutate"
