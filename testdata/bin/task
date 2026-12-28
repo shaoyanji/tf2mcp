@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Stub `task` for tests: no go-task needed. `--list-all --json` prints a listing
+# built from the Taskfile (flat `  name:` keys, `desc:`/`summary:` lines); any other
+# call is chosen by the last argument and echoes its arguments.
+taskfile=Taskfile.yml dir=. list=0 json=0
+args=("$@")
+for ((i = 0; i < ${#args[@]}; i++)); do
+  case "${args[i]}" in
+    --taskfile) taskfile=${args[++i]} ;;
+    --dir) dir=${args[++i]} ;;
+    --list-all) list=1 ;;
+    --json) json=1 ;;
+  esac
+done
+if [ "$list" = 1 ] && [ "$json" = 1 ]; then
+  case "$taskfile" in /*) path=$taskfile ;; *) path=$dir/$taskfile ;; esac
+  awk -v path="$path" '
+    function flush() { if (name != "") { printf "%s{\"name\":\"%s\",\"task\":\"%s\",\"desc\":\"%s\",\"summary\":\"%s\",\"aliases\":[],\"location\":{\"line\":%d,\"column\":3,\"taskfile\":\"%s\"}}", sep, name, name, desc, summ, line, path; sep = "," } }
+    BEGIN { printf "{\"tasks\":["; sep = "" }
+    /^  [A-Za-z0-9:_-]+:[ \t]*$/ { flush(); name = $1; sub(/:$/, "", name); line = NR; desc = ""; summ = ""; next }
+    /^    desc: /    { sub(/^    desc: /, ""); desc = $0 }
+    /^    summary: / { sub(/^    summary: /, ""); summ = $0 }
+    END { flush(); printf "],\"location\":\"%s\"}\n", path }
+  ' "$path"
+  exit 0
+fi
+for last; do :; done
+case "$last" in
+  demo:slow) sleep 30 ;;
+  demo:big) seq 1 20000 ;;
+  demo:env) env ;;
+  *) echo "stub ran $*" ;;
+esac

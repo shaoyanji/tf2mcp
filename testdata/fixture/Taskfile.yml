@@ -1,0 +1,98 @@
+version: '3'
+
+tasks:
+  demo:status:
+    desc: Show demo status
+    cmds:
+      - echo "status ok"
+
+  demo:echo:
+    desc: Echo a name
+    summary: Prints a greeting for NAME.
+    requires:
+      vars: [NAME]
+    cmds:
+      - echo "hello {{.NAME}}"
+
+  demo:deploy:
+    desc: Deploy to an environment
+    requires:
+      vars:
+        - name: ENVV
+          enum: [dev, prod]
+    cmds:
+      - echo "deploying to {{.ENVV}}"
+
+  demo:pair:
+    desc: Two variables in a block list
+    requires:
+      vars:
+        - A
+        - B   # trailing comment
+    cmds:
+      - echo "{{.A}} {{.B}}"
+
+  demo:blockenum:
+    desc: Enum as a block list
+    requires:
+      vars:
+        - name: LEVEL
+          enum:
+            - low
+            - high
+        - PLAIN
+    cmds:
+      - echo "{{.LEVEL}} {{.PLAIN}}"
+
+  demo:wake:
+    desc: Wake a host through the gate
+    cmds:
+      - bash scripts/lib/agent-gate.sh wake
+
+  demo:gated:
+    desc: Gate as first cmd, the way gated tasks in real repos invoke it
+    cmds:
+      - bash scripts/task/lib/agent-gate.sh demo:gated "task demo:gated"
+      - echo "powered on"
+
+  demo:gatedcase:
+    desc: Gate behind a case on flags
+    cmds:
+      - |
+        case "{{.CLI_ARGS}}" in
+          --dry-run|--status) : ;;
+          *) bash scripts/task/lib/agent-gate.sh demo:gatedcase "task demo:gatedcase" ;;
+        esac
+
+  demo:wrapped:
+    desc: Calls the gated task
+    cmds:
+      - task: demo:wake
+
+  demo:depends:
+    desc: Depends on the gated task
+    deps: [demo:wake]
+    cmds:
+      - echo done
+
+  demo:viascript:
+    desc: Runs a script that sources the gate
+    cmds:
+      - bash scripts/run-thing.sh
+
+  demo:slow:
+    desc: Sleeps
+    cmds:
+      - sleep 30
+
+  demo:big:
+    desc: Prints a lot
+    cmds:
+      - seq 1 20000
+
+  demo:env:
+    desc: Prints the environment
+    requires:
+      vars: [NAME]
+    cmds:
+      - env

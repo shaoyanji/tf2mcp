@@ -1,0 +1,15 @@
+[server]
+taskfile = "Taskfile.yml"
+dir = "."
+
+[[task]]
+name = "demo:status"
+mode = "read"
+
+[[task]]
+name = "demo:echo"
+mode = "read"
+
+[[task]]
+name = "demo:deploy"
+mode = "mutate"
