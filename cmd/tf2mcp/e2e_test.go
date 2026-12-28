@@ -222,7 +222,8 @@ func TestCheckProblems(t *testing.T) {
 	for name, tc := range map[string]struct{ toml, want string }{
 		"unknown task":     {"[[task]]\nname = \"nope\"\nmode = \"read\"\n", "not found"},
 		"pattern mismatch": {"[[task]]\nname = \"one\"\nmode = \"read\"\nvar_pattern = [\"OTHER=^a$\"]\n", "OTHER"},
-		"free_text":        {"[[task]]\nname = \"one\"\nmode = \"read\"\nfree_text = [\"OTHER\"]\n", "OTHER"},
+		"free_text":        {"[[task]]\nname = \"one\"\nmode = \"mutate\"\nfree_text = [\"OTHER\"]\n", "OTHER"},
+		"free_text on read": {"[[task]]\nname = \"one\"\nmode = \"read\"\nfree_text = [\"NAME\"]\n", "free_text requires mode"},
 		"collision":        {"[[task]]\nname = \"one\"\nmode = \"read\"\n[[task]]\nname = \"one\"\nmode = \"read\"\n", "twice"},
 	} {
 		cfg := write("tf2mcp.toml", tc.toml)

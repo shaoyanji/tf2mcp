@@ -464,8 +464,12 @@ func (al *Allowlist) validate() error {
 			return fail("%s: tool name %q collides with task %s", t.Name, tool, other)
 		}
 		tools[tool] = t.Name
-		if len(t.FreeText) > 0 && t.Mode != ModeRead {
-			return fail("%s: free_text is only allowed for mode = \"read\"", t.Name)
+		// A free_text value can carry shell text into any command line
+		// that templates the variable, so the tool is a mutation risk
+		// whatever the task nominally does: it must be classified
+		// mutate (dry_run default, hidden under --read-only).
+		if len(t.FreeText) > 0 && t.Mode != ModeMutate {
+			return fail("%s: free_text requires mode = \"mutate\" (a free_text value can inject shell text, so the tool is not read-only)", t.Name)
 		}
 		for _, v := range t.FreeText {
 			if !identRe.MatchString(v) {

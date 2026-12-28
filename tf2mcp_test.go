@@ -153,7 +153,7 @@ audit_log = "/tmp/a.log"
 
 [[task]]
 name = "a:b:c"
-mode = "read"
+mode = "mutate"
 free_text = ["Q"]
 var_pattern = ["Q=[a-z ]+"]
 description = "has # hash and \"quotes\""
@@ -206,7 +206,7 @@ func TestParseAllowlistBad(t *testing.T) {
 		{"override collision", "[[task]]\nname = \"a\"\nmode = \"read\"\n[[task]]\nname = \"b\"\nmode = \"read\"\ntool = \"a\"\n", "collides"},
 		{"name too long", "[[task]]\nname = \"" + strings.Repeat("x", 70) + "\"\nmode = \"read\"\n", "needs\n"},
 		{"bad tool", "[[task]]\nname = \"a\"\nmode = \"read\"\ntool = \"a b\"\n", "tool \"a b\""},
-		{"free_text on mutate", "[[task]]\nname = \"a\"\nmode = \"mutate\"\nfree_text = [\"Q\"]\n", "free_text is only allowed"},
+		{"free_text on read", "[[task]]\nname = \"a\"\nmode = \"read\"\nfree_text = [\"Q\"]\n", "free_text requires mode"},
 		{"bad var_pattern", "[[task]]\nname = \"a\"\nmode = \"read\"\nvar_pattern = [\"Q\"]\n", "must look like VAR=regex"},
 		{"bad regex", "[[task]]\nname = \"a\"\nmode = \"read\"\nvar_pattern = [\"Q=(\"]\n", "var_pattern for Q"},
 		{"shell in name", "[[task]]\nname = \"a;b\"\nmode = \"read\"\n", "exact go-task name"},
@@ -459,7 +459,7 @@ func TestFreeTextAndVarPattern(t *testing.T) {
 	tools, _ := build(t, `
 [[task]]
 name = "demo:echo"
-mode = "read"
+mode = "mutate"
 free_text = ["NAME"]
 [[task]]
 name = "demo:pair"
@@ -467,8 +467,14 @@ mode = "read"
 var_pattern = ["A=[0-9]+", "B=[a-z]+"]
 `, Options{Runner: sr.run})
 	ctx := context.Background()
-	if _, err := tools["demo_echo"].Run(ctx, args("NAME", "hello, world: it's fine")); err != nil {
+	// free_text forces mutate classification: dry_run defaults on, so
+	// the first call renders commands without running them for real.
+	res, err := tools["demo_echo"].Run(ctx, args("NAME", "hello, world: it's fine"))
+	if err != nil {
 		t.Errorf("free text: %v", err)
+	}
+	if !res.DryRun || res.Mode != "mutate" {
+		t.Errorf("free_text tool must be mutate with dry_run default, got mode=%q dry=%v", res.Mode, res.DryRun)
 	}
 	if _, err := tools["demo_echo"].Run(ctx, args("NAME", "a\nb")); err == nil {
 		t.Error("free text must still reject newlines")
@@ -536,6 +542,27 @@ func TestReadOnlyHidesMutate(t *testing.T) {
 	}
 	if len(tools) != 4 || len(b.Refused) != 0 {
 		t.Errorf("tools = %d refused = %v", len(tools), b.Refused)
+	}
+}
+
+func TestFreeTextHiddenInReadOnly(t *testing.T) {
+	// free_text tools are mutate, so --read-only removes them entirely:
+	// a value that can inject shell text is never listed as read-only.
+	sr := &stubRunner{}
+	tools, _ := build(t, `
+[[task]]
+name = "demo:echo"
+mode = "mutate"
+free_text = ["NAME"]
+[[task]]
+name = "demo:status"
+mode = "read"
+`, Options{Runner: sr.run, ReadOnly: true})
+	if _, ok := tools["demo_echo"]; ok {
+		t.Error("free_text tool present in read-only mode")
+	}
+	if _, ok := tools["demo_status"]; !ok {
+		t.Error("plain read tool missing in read-only mode")
 	}
 }
 
