@@ -26,6 +26,9 @@ const (
 	maxFreeTextLen  = 4096
 	defaultCharset  = `A-Z a-z 0-9 . _ : / @ = + , % -`
 	outputTruncated = "\n[tf2mcp: output truncated at %d bytes]"
+	// redactSlack is how much more than max_output the runner captures, so the
+	// redactor sees a secret that straddles the cap in full before the cut.
+	redactSlack = 16 << 10
 )
 
 var defaultValueRe = regexp.MustCompile(`^[A-Za-z0-9._:/@=+,%-]+$`)
@@ -397,12 +400,18 @@ func (e *engine) call(ctx context.Context, t *toolSpec, raw json.RawMessage) (re
 	cctx, cancel := context.WithTimeout(ctx, e.srv.Timeout)
 	defer cancel()
 	er, runErr := e.opts.runner()(cctx, ExecSpec{
-		Bin: e.opts.taskBin(), Args: args, Dir: e.dir, Env: env, MaxOutput: e.srv.MaxOutput,
+		Bin: e.opts.taskBin(), Args: args, Dir: e.dir, Env: env, MaxOutput: e.srv.MaxOutput + redactSlack,
 	})
 	res = Result{Task: t.task, Mode: t.mode, DryRun: dry, ExitCode: er.ExitCode, Truncated: er.Truncated,
 		DurationMS: time.Since(start).Milliseconds()}
-	out := er.Output
-	if er.Truncated {
+	// Redact first, then cap: a secret that straddles max_output must not leave
+	// a prefix behind. The runner captured redactSlack extra bytes for this.
+	out := e.redact(er.Output)
+	if len(out) > e.srv.MaxOutput {
+		out = cutUTF8(out, e.srv.MaxOutput)
+		res.Truncated = true
+	}
+	if res.Truncated {
 		out += fmt.Sprintf(outputTruncated, e.srv.MaxOutput)
 	}
 	switch {
@@ -412,9 +421,20 @@ func (e *engine) call(ctx context.Context, t *toolSpec, raw json.RawMessage) (re
 	case runErr != nil:
 		return Result{}, fmt.Errorf("could not run task: %v", runErr)
 	}
-	res.Output = e.redact(out)
+	res.Output = out
 	res.OK = runErr == nil && er.ExitCode == 0
 	return res, nil
+}
+
+// cutUTF8 returns at most n bytes of s without splitting a rune.
+func cutUTF8(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }
 
 // writeAudit emits one JSON line to the Audit hook and to audit_log. Failures

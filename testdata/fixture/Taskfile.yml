@@ -49,6 +49,21 @@ tasks:
     cmds:
       - bash scripts/lib/agent-gate.sh wake
 
+  demo:gated:
+    desc: Gate as first cmd, the way gated tasks in real repos invoke it
+    cmds:
+      - bash scripts/task/lib/agent-gate.sh demo:gated "task demo:gated"
+      - echo "powered on"
+
+  demo:gatedcase:
+    desc: Gate behind a case on flags
+    cmds:
+      - |
+        case "{{.CLI_ARGS}}" in
+          --dry-run|--status) : ;;
+          *) bash scripts/task/lib/agent-gate.sh demo:gatedcase "task demo:gatedcase" ;;
+        esac
+
   demo:wrapped:
     desc: Calls the gated task
     cmds:

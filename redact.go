@@ -10,6 +10,8 @@ var redactors = []struct {
 	{regexp.MustCompile(`(?i)(\bbearer\s+)[A-Za-z0-9._~+/=-]+`), "${1}<redacted>"},
 	// token = value, "api_key": "value", PASSWORD=value, MY_SECRET_KEY: value
 	{regexp.MustCompile(`(?i)(\b[A-Za-z0-9_.-]*(?:token|secret|password|passwd|api[_-]?key)[A-Za-z0-9_.-]*["']?\s*[:=]\s*)("[^"]*"|'[^']*'|[^\s"',;]+)`), "${1}<redacted>"},
+	// a quoted value cut off by the end of the text (output cap): mask the rest
+	{regexp.MustCompile(`(?i)(\b[A-Za-z0-9_.-]*(?:token|secret|password|passwd|api[_-]?key)[A-Za-z0-9_.-]*["']?\s*[:=]\s*)["'][^"']*$`), "${1}<redacted>"},
 	// well-known prefixes
 	{regexp.MustCompile(`\bgh[pousr]_[A-Za-z0-9]{20,}`), "<redacted>"},
 	{regexp.MustCompile(`\bgithub_pat_[A-Za-z0-9_]{20,}`), "<redacted>"},

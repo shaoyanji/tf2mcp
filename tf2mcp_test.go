@@ -313,7 +313,11 @@ func TestScanRequiresShapes(t *testing.T) {
 func TestGateRefusal(t *testing.T) {
 	d := fixtureDiscovery(t)
 	for name, wantSub := range map[string]string{
-		"demo:wake":      "demo:wake",
+		"demo:wake": "demo:wake",
+		// The shapes real repos use: `bash scripts/task/lib/agent-gate.sh <task> "<cmd>"`
+		// as the first cmd, and the same call inside a case on CLI flags.
+		"demo:gated":     "demo:gated",
+		"demo:gatedcase": "demo:gatedcase",
 		"demo:wrapped":   "calls task demo:wake",
 		"demo:depends":   "calls task demo:wake",
 		"demo:viascript": "run-thing.sh",
@@ -614,6 +618,51 @@ func TestOutputCap(t *testing.T) {
 	}
 	if !res.Truncated || !res.OK || len(res.Output) > 500+100 || !strings.Contains(res.Output, "output truncated at 500 bytes") {
 		t.Errorf("truncated=%v ok=%v len=%d tail=%q", res.Truncated, res.OK, len(res.Output), res.Output[max(0, len(res.Output)-80):])
+	}
+}
+
+// A secret that straddles max_output must be redacted before the cut, so no
+// prefix of it survives.
+func TestRedactBeforeOutputCap(t *testing.T) {
+	const capN = 500
+	secret := "SuperSecretValue1234567890"
+	for _, tc := range []struct{ name, line, gone string }{
+		{"unquoted", "token=" + secret, "SuperS"},
+		{"bearer", "Authorization: Bearer " + secret, "SuperS"},
+		{"quoted", `"api_key": "` + secret + `"`, "SuperS"},
+		{"prefix", "ghp_" + strings.Repeat("Ab1", 12), "ghp_"},
+	} {
+		// Put the cut at every offset inside the secret line.
+		for off := 1; off < len(tc.line); off += 3 {
+			pad := strings.Repeat("x", capN-off-1) + " "
+			full := pad + tc.line + "\n" + strings.Repeat("y", 100)
+			var asked int
+			sr := &stubRunner{fn: func(spec ExecSpec) (ExecResult, error) {
+				asked = spec.MaxOutput
+				return ExecResult{Output: full}, nil // like a runner with a generous cap
+			}}
+			tools, _ := build(t, "[server]\nmax_output = 500\n"+demoAllowlist, Options{Runner: sr.run})
+			res, err := tools["demo_status"].Run(context.Background(), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if asked <= capN {
+				t.Fatalf("runner cap %d leaves no room to redact before cutting", asked)
+			}
+			if !res.Truncated || len(res.Output) > capN+100 {
+				t.Fatalf("%s off=%d: truncated=%v len=%d", tc.name, off, res.Truncated, len(res.Output))
+			}
+			if strings.Contains(res.Output, tc.gone) {
+				t.Fatalf("%s off=%d: secret prefix leaked: %q", tc.name, off, res.Output[capN-off-6:])
+			}
+		}
+	}
+}
+
+func TestRedactUnterminatedQuote(t *testing.T) {
+	got := DefaultRedact(`x password: "hunter2hunter2 and more`)
+	if strings.Contains(got, "hunter2") {
+		t.Errorf("got %q", got)
 	}
 }
 
