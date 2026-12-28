@@ -1,0 +1,29 @@
+name: ci
+on:
+  push:
+    branches: [main, v0.1]
+    tags-ignore: ["**"]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: gofmt
+        run: test -z "$(gofmt -l .)"
+      - name: go vet
+        run: go vet ./...
+      - name: go test -race
+        run: go test -race ./...
+      - name: allowlist check (stub task)
+        run: PATH="$PWD/testdata/bin:$PATH" go run ./cmd/tf2mcp check --config testdata/fixture/tf2mcp.toml
+      - name: catalog freshness (stub task)
+        run: PATH="$PWD/testdata/bin:$PATH" go run ./cmd/tf2mcp catalog --config testdata/fixture/tf2mcp.toml --check --out TOOLS.md
+      - name: go.mod has no dependencies
+        run: test -z "$(grep -E '^(require|\s+[a-z]+\.[a-z]+/)' go.mod)"
