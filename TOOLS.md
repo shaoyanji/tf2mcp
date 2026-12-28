@@ -28,7 +28,7 @@ Mode: read
 
 | Input | Type | Required | Constraints |
 |---|---|---|---|
-| `NAME` | string | yes | max 256 bytes; Allowed characters: A-Z a-z 0-9 . _ : / @ = + , % - |
+| `NAME` | string | yes | max 256 bytes; Allowed characters: A-Z a-z 0-9 . _ : / @ = + , % -. Must not start with '-' or contain a '..' path segment. |
 
 ## demo_deploy
 
@@ -37,7 +37,7 @@ Mode: read
 
 Deploy to an environment
 
-Mode: mutate (dry_run defaults to true)
+Mode: mutate (dry_run defaults to true; a dry run runs no commands but go-task still evaluates global sh: variables)
 
 | Input | Type | Required | Constraints |
 |---|---|---|---|

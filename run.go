@@ -333,6 +333,17 @@ func (t *toolSpec) checkValue(v VarSpec, s string) error {
 	if !defaultValueRe.MatchString(s) {
 		return fmt.Errorf("argument %q may only contain: %s", v.Name, defaultCharset)
 	}
+	// The charset keeps shell metacharacters out but not argument-position
+	// abuse: a leading "-" reads as an option and ".." climbs out of a
+	// directory. Tasks that need either must opt in with var_pattern.
+	if s[0] == '-' {
+		return fmt.Errorf("argument %q must not start with '-' (use var_pattern to allow it)", v.Name)
+	}
+	for _, seg := range strings.Split(s, "/") {
+		if seg == ".." {
+			return fmt.Errorf("argument %q must not contain a '..' path segment (use var_pattern to allow it)", v.Name)
+		}
+	}
 	return nil
 }
 
@@ -396,6 +407,12 @@ func (e *engine) call(ctx context.Context, t *toolSpec, raw json.RawMessage) (re
 		args = e.taskArgs("--dry", t.task)
 	} else {
 		args = e.taskArgs(t.task)
+	}
+	if t.mode == ModeMutate && !dry {
+		// A dropped client connection must not SIGKILL a real mutation
+		// halfway. Values (the caller label) survive; only cancellation does
+		// not. The server timeout still bounds the run.
+		ctx = context.WithoutCancel(ctx)
 	}
 	cctx, cancel := context.WithTimeout(ctx, e.srv.Timeout)
 	defer cancel()

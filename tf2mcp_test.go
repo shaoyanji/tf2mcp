@@ -388,7 +388,7 @@ func TestSchemaGeneration(t *testing.T) {
 		t.Errorf("dry_run = %v", dr)
 	}
 	d := tools["demo_deploy"].Description
-	if !strings.HasPrefix(d, "Deploy to an environment") || !strings.HasSuffix(d, "Mode: mutate (dry_run defaults to true)") {
+	if !strings.HasPrefix(d, "Deploy to an environment") || !strings.Contains(d, "Mode: mutate (dry_run defaults to true;") {
 		t.Errorf("description = %q", d)
 	}
 	echo := tools["demo_echo"]

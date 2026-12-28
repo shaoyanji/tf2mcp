@@ -173,7 +173,7 @@ func describe(entry TaskEntry, dt *DiscTask) string {
 		}
 	}
 	if entry.Mode == ModeMutate {
-		parts = append(parts, "Mode: mutate (dry_run defaults to true)")
+		parts = append(parts, "Mode: mutate (dry_run defaults to true; a dry run runs no commands but go-task still evaluates global sh: variables)")
 	} else {
 		parts = append(parts, "Mode: read")
 	}
@@ -197,7 +197,7 @@ func (t *toolSpec) schema() map[string]any {
 			p["description"] = "Free text (no control characters or newlines)."
 		default:
 			p["maxLength"] = maxValueLen
-			p["description"] = "Allowed characters: " + defaultCharset
+			p["description"] = "Allowed characters: " + defaultCharset + ". Must not start with '-' or contain a '..' path segment."
 		}
 		props[v.Name] = p
 		required = append(required, v.Name)

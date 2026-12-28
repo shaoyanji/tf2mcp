@@ -3,7 +3,9 @@ package tf2mcp
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -444,8 +446,10 @@ func (d *Discovery) resolveRef(from, ref string) (string, bool) {
 }
 
 var (
-	gateRe   = regexp.MustCompile(`agent-gate\.sh|agent_gate`)
-	scriptRe = regexp.MustCompile(`scripts/[A-Za-z0-9_][A-Za-z0-9_./-]*\.sh`)
+	gateRe = regexp.MustCompile(`agent-gate\.sh|agent_gate`)
+	// scriptRe finds shell script paths in a task body or script: scripts/x.sh,
+	// ./x.sh, tools/x.sh and a bare x.sh. Paths containing ".." are skipped.
+	scriptRe = regexp.MustCompile(`(?:\./)?(?:[A-Za-z0-9_][A-Za-z0-9_.-]*/)*[A-Za-z0-9_][A-Za-z0-9_.-]*\.sh`)
 )
 
 // GateRefusal reports whether the task is gated by an agent-gate, directly or
@@ -459,7 +463,8 @@ func (d *Discovery) GateRefusal(name string) (string, bool) {
 	if why == "" {
 		return "", false
 	}
-	return why + "; fleet-mcp-style callers have no terminal, so the gate would refuse them anyway", true
+	return why + "; fleet-mcp-style callers have no terminal, so the gate would refuse them anyway" +
+		" (detection is a text scan of task bodies and the .sh files they name; a gate reached any other way is only caught by the AGENT_SESSION marker the child receives)", true
 }
 
 func (d *Discovery) gateScan(name string, visited map[string]bool, depth int) (string, error) {
@@ -477,7 +482,11 @@ func (d *Discovery) gateScan(name string, visited map[string]bool, depth int) (s
 		return where + " mentions agent-gate", nil
 	}
 	for _, s := range scriptRe.FindAllString(info.Body, -1) {
-		if hit := d.scriptGate(s, filepath.Dir(dt.Location.Taskfile), map[string]bool{}, 0); hit != "" {
+		hit, err := d.scriptGate(s, filepath.Dir(dt.Location.Taskfile), map[string]bool{}, 0)
+		if err != nil {
+			return "", err
+		}
+		if hit != "" {
 			return where + " runs " + hit, nil
 		}
 	}
@@ -498,10 +507,12 @@ func (d *Discovery) gateScan(name string, visited map[string]bool, depth int) (s
 }
 
 // scriptGate looks for agent-gate in a script and in scripts it references.
-// It returns a description of the gated script or "".
-func (d *Discovery) scriptGate(rel, tfDir string, visited map[string]bool, depth int) string {
+// It returns a description of the gated script or "". A script that exists but
+// cannot be read is an error (fail closed); a name that resolves to no file is
+// skipped, since it may be a plain string in a command.
+func (d *Discovery) scriptGate(rel, tfDir string, visited map[string]bool, depth int) (string, error) {
 	if visited[rel] || depth > 4 || strings.Contains(rel, "..") {
-		return ""
+		return "", nil
 	}
 	visited[rel] = true
 	for _, base := range []string{tfDir, d.Dir, filepath.Dir(d.Root)} {
@@ -511,18 +522,25 @@ func (d *Discovery) scriptGate(rel, tfDir string, visited map[string]bool, depth
 		p := filepath.Join(base, rel)
 		lines, err := d.readLines(p)
 		if err != nil {
-			continue
+			if errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			return "", fmt.Errorf("script %s: %v", p, err)
 		}
 		text := strings.Join(lines, "\n")
 		if gateRe.MatchString(text) {
-			return "script " + p + " which mentions agent-gate"
+			return "script " + p + " which mentions agent-gate", nil
 		}
 		for _, s := range scriptRe.FindAllString(text, -1) {
-			if hit := d.scriptGate(s, tfDir, visited, depth+1); hit != "" {
-				return "script " + p + " which runs " + hit
+			hit, err := d.scriptGate(s, tfDir, visited, depth+1)
+			if err != nil {
+				return "", err
+			}
+			if hit != "" {
+				return "script " + p + " which runs " + hit, nil
 			}
 		}
-		return ""
+		return "", nil
 	}
-	return ""
+	return "", nil
 }
